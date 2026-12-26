@@ -1,0 +1,11 @@
+﻿node_modules/
+.env
+.env.*
+!.env.example
+coverage/
+dist/
+*.log
+*.backup
+package-lock.before-cinebook.json
+check-test-admin.js
+create-test-admin.js
