@@ -1,0 +1,22 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+dist/
+.DS_Store
+*.backup
+
+# Local IDE settings
+.idea/
+
+# Generated Prisma AI-agent skill directories
+backend/.agents/
+backend/.claude/
+backend/.cursor/
+backend/.devin/
+
+# Temporary development scripts
+backend/check-test-admin.js
+backend/create-test-admin.js

@@ -1,83 +1,219 @@
-const crypto = require("crypto");
+
 const express = require("express");
-const { users, reports } = require("../store");
+const prisma = require("../lib/prisma");
 const { authenticate, authorize } = require("../middleware/auth");
 
 const router = express.Router();
-const VALID_STATUSES = new Set(["open", "in_review", "resolved", "dismissed"]);
+
+const REPORT_STATUSES = [
+  "open",
+  "in_review",
+  "resolved",
+  "dismissed",
+];
+
+const asyncHandler = (handler) => (req, res, next) => {
+  Promise.resolve(handler(req, res, next)).catch(next);
+};
+
+const userSummary = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+};
+
+const reportInclude = {
+  reporter: {
+    select: userSummary,
+  },
+  reported: {
+    select: userSummary,
+  },
+  reviewer: {
+    select: userSummary,
+  },
+};
 
 router.use(authenticate);
 
 // POST /api/reports
-router.post("/", (req, res) => {
-  const reportedUserId = String(req.body.reportedUserId || "").trim();
-  const reason = String(req.body.reason || "").trim();
-  const details = String(req.body.details || "").trim();
+// Submit a report against another user.
+router.post(
+  "/",
+  asyncHandler(async (req, res) => {
+    const reportedUserId = String(req.body.reportedUserId || "").trim();
+    const reason = String(req.body.reason || "").trim();
+    const details = String(req.body.details || "").trim();
 
-  if (!reportedUserId || !reason) {
-    return res.status(400).json({ error: "reportedUserId and reason are required" });
-  }
+    if (!reportedUserId || !reason) {
+      return res.status(400).json({
+        error: "Reported user ID and reason are required",
+      });
+    }
 
-  if (reportedUserId === req.user.id) {
-    return res.status(400).json({ error: "You cannot report your own account" });
-  }
+    if (reportedUserId === req.user.id) {
+      return res.status(400).json({
+        error: "You cannot report yourself",
+      });
+    }
 
-  const targetUser = users.find((u) => u.id === reportedUserId);
-  if (!targetUser) {
-    return res.status(404).json({ error: "Reported user not found" });
-  }
+    if (reason.length < 3 || reason.length > 200) {
+      return res.status(400).json({
+        error: "Reason must contain between 3 and 200 characters",
+      });
+    }
 
-  const now = new Date().toISOString();
-  const report = {
-    id: crypto.randomUUID(),
-    reporterId: req.user.id,
-    reportedUserId,
-    reason,
-    details,
-    status: "open",
-    moderatorNote: "",
-    createdAt: now,
-    updatedAt: now,
-  };
+    if (details.length > 5000) {
+      return res.status(400).json({
+        error: "Report details cannot exceed 5000 characters",
+      });
+    }
 
-  reports.push(report);
-  return res.status(201).json({ report });
-});
+    const reportedUser = await prisma.user.findUnique({
+      where: { id: reportedUserId },
+      select: { id: true },
+    });
+
+    if (!reportedUser) {
+      return res.status(404).json({
+        error: "Reported user not found",
+      });
+    }
+
+    const report = await prisma.report.create({
+      data: {
+        reporterId: req.user.id,
+        reportedUserId,
+        reason,
+        details: details || null,
+        status: "open",
+      },
+      include: reportInclude,
+    });
+
+    return res.status(201).json({
+      message: "Report submitted successfully",
+      report,
+    });
+  })
+);
 
 // GET /api/reports/mine
-router.get("/mine", (req, res) => {
-  const mine = reports.filter((r) => r.reporterId === req.user.id);
-  return res.json({ reports: mine });
-});
+// Get reports submitted by the authenticated user.
+router.get(
+  "/mine",
+  asyncHandler(async (req, res) => {
+    const reports = await prisma.report.findMany({
+      where: {
+        reporterId: req.user.id,
+      },
+      include: reportInclude,
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
 
-// GET /api/reports (Admin / Moderator)
-router.get("/", authorize("admin", "moderator"), (req, res) => {
-  const { status } = req.query;
-  const filtered = status ? reports.filter((r) => r.status === status) : reports;
-  return res.json({ reports: filtered });
-});
+    return res.json({
+      count: reports.length,
+      reports,
+    });
+  })
+);
 
-// PATCH /api/reports/:id (Admin / Moderator)
-router.patch("/:id", authorize("admin", "moderator"), (req, res) => {
-  const report = reports.find((r) => r.id === req.params.id);
-  if (!report) {
-    return res.status(404).json({ error: "Report not found" });
-  }
+// GET /api/reports
+// Admin and moderator only.
+router.get(
+  "/",
+  authorize("admin", "moderator"),
+  asyncHandler(async (req, res) => {
+    const status = req.query.status;
 
-  if (req.body.status !== undefined) {
-    if (!VALID_STATUSES.has(req.body.status)) {
-      return res.status(400).json({ error: "Invalid report status" });
+    if (status && !REPORT_STATUSES.includes(status)) {
+      return res.status(400).json({
+        error: "Invalid report status",
+        allowedStatuses: REPORT_STATUSES,
+      });
     }
-    report.status = req.body.status;
-  }
 
-  if (req.body.moderatorNote !== undefined) {
-    report.moderatorNote = String(req.body.moderatorNote).trim();
-  }
+    const reports = await prisma.report.findMany({
+      where: status ? { status } : {},
+      include: reportInclude,
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
 
-  report.reviewedBy = req.user.id;
-  report.updatedAt = new Date().toISOString();
-  return res.json({ report });
-});
+    return res.json({
+      count: reports.length,
+      reports,
+    });
+  })
+);
+
+// PATCH /api/reports/:id
+// Admin and moderator only.
+router.patch(
+  "/:id",
+  authorize("admin", "moderator"),
+  asyncHandler(async (req, res) => {
+    const status = req.body.status;
+    const moderatorNote = req.body.moderatorNote;
+
+    const data = {};
+
+    if (status !== undefined) {
+      if (!REPORT_STATUSES.includes(status)) {
+        return res.status(400).json({
+          error: "Invalid report status",
+          allowedStatuses: REPORT_STATUSES,
+        });
+      }
+
+      data.status = status;
+    }
+
+    if (moderatorNote !== undefined) {
+      if (typeof moderatorNote !== "string" || moderatorNote.length > 5000) {
+        return res.status(400).json({
+          error: "Moderator note must be a string of at most 5000 characters",
+        });
+      }
+
+      data.moderatorNote = moderatorNote.trim() || null;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({
+        error: "Provide a report status or moderator note to update",
+      });
+    }
+
+    data.reviewedById = req.user.id;
+
+    try {
+      const report = await prisma.report.update({
+        where: {
+          id: req.params.id,
+        },
+        data,
+        include: reportInclude,
+      });
+
+      return res.json({
+        message: "Report updated successfully",
+        report,
+      });
+    } catch (error) {
+      if (error.code === "P2025") {
+        return res.status(404).json({
+          error: "Report not found",
+        });
+      }
+
+      throw error;
+    }
+  })
+);
 
 module.exports = router;

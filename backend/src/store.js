@@ -15,7 +15,7 @@ function sanitizeUser(user) {
 }
 
 function seedDefaultAdmin() {
-  if (users.length > 0) return;
+  if (users.length > 0) {return;}
   const now = new Date().toISOString();
   users.push({
     id: crypto.randomUUID(),
