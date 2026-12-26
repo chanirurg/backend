@@ -7,16 +7,23 @@ coverage/
 dist/
 .DS_Store
 *.backup
+package-lock.before-cinebook.json
 
 # Local IDE settings
 .idea/
 
 # Generated Prisma AI-agent skill directories
+.agents/
+.claude/
+.cursor/
+.devin/
 backend/.agents/
 backend/.claude/
 backend/.cursor/
 backend/.devin/
 
 # Temporary development scripts
+check-test-admin.js
+create-test-admin.js
 backend/check-test-admin.js
 backend/create-test-admin.js
