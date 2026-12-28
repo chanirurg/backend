@@ -115,14 +115,21 @@ function assertSuccess(result, description) {
 test("Cinebook authentication, users and reports API", async () => {
   try {
     // Start by verifying the actual database connection.
-    const databaseResult = await prisma.$queryRaw`
-      SELECT current_database() AS name
-    `;
+    const activeDatabase = new URL(process.env.DATABASE_URL)
+      .pathname.replace(/^\/+/, "");
 
     assert.equal(
-      databaseResult[0].name,
+      activeDatabase,
       "cinebook_test_db",
-      "Safety check failed: connected to the wrong database."
+      "Safety check failed: tests must use cinebook_test_db."
+    );
+
+    const databaseResult = await prisma.$runCommandRaw({ ping: 1 });
+
+    assert.equal(
+      databaseResult.ok,
+      1,
+      "MongoDB connection check failed."
     );
 
     // Start Express on an available temporary port.
@@ -161,7 +168,7 @@ test("Cinebook authentication, users and reports API", async () => {
       where: { email },
     });
 
-    assert.ok(user, "Registered user was not saved in PostgreSQL.");
+    assert.ok(user, "Registered user was not saved in MongoDB.");
 
     userId = user.id;
 
@@ -251,6 +258,7 @@ test("Cinebook authentication, users and reports API", async () => {
       resetToken,
       "No reset token returned. Check the test environment and development reset-token behavior."
     );
+
 
     const reset = await api("/api/auth/reset-password", {
       method: "POST",

@@ -27,3 +27,13 @@ check-test-admin.js
 create-test-admin.js
 backend/check-test-admin.js
 backend/create-test-admin.js
+# Local MongoDB migration and diagnostic artifacts
+backend/mongodb-migration-backup/
+backend/migration-check.js
+backend/migration-import.js
+backend/migration-preflight.js
+backend/password-reset-diagnostic.txt
+backend/prisma/schema.postgres.backup.prisma
+backend/src/routes/auth.js.password-reset-backup
+backend/scripts/db-check.js
+backend/scripts/inspect-test-data.js

@@ -195,7 +195,7 @@ router.post(
       prisma.passwordResetToken.updateMany({
         where: {
           userId: user.id,
-          usedAt: null,
+          OR: [{ usedAt: null }, { usedAt: { isSet: false } }],
         },
         data: {
           usedAt: new Date(),
@@ -246,7 +246,7 @@ router.post(
     const resetRecord = await prisma.passwordResetToken.findFirst({
       where: {
         tokenHash,
-        usedAt: null,
+        OR: [{ usedAt: null }, { usedAt: { isSet: false } }],
         expiresAt: { gt: now },
       },
     });
@@ -263,7 +263,7 @@ router.post(
       const claimedToken = await tx.passwordResetToken.updateMany({
         where: {
           id: resetRecord.id,
-          usedAt: null,
+          OR: [{ usedAt: null }, { usedAt: { isSet: false } }],
           expiresAt: { gt: now },
         },
         data: {
@@ -284,7 +284,7 @@ router.post(
       await tx.passwordResetToken.updateMany({
         where: {
           userId: resetRecord.userId,
-          usedAt: null,
+          OR: [{ usedAt: null }, { usedAt: { isSet: false } }],
         },
         data: {
           usedAt: now,

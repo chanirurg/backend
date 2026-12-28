@@ -9,11 +9,10 @@ const router = express.Router();
 const moderationStatuses = ["APPROVED", "REJECTED", "HIDDEN"];
 const reviewStatuses = ["PENDING", ...moderationStatuses];
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const OBJECT_ID_REGEX = /^[0-9a-f]{24}$/i;
 
-function isValidUuid(value) {
-  return typeof value === "string" && UUID_REGEX.test(value);
+function isValidObjectId(value) {
+  return typeof value === "string" && OBJECT_ID_REGEX.test(value);
 }
 
 function getPagination(query) {
@@ -53,7 +52,7 @@ function sendPagination(res, data, page, limit, total) {
 // Public: approved reviews for a published movie.
 router.get("/movie/:movieId", async (req, res, next) => {
   try {
-    if (!isValidUuid(req.params.movieId)) {
+    if (!isValidObjectId(req.params.movieId)) {
       return res.status(400).json({ error: "Invalid movie ID." });
     }
 
@@ -159,7 +158,7 @@ router.get("/mine", authenticate, async (req, res, next) => {
 // Authenticated: submit a review for moderation.
 router.post("/movie/:movieId", authenticate, async (req, res, next) => {
   try {
-    if (!isValidUuid(req.params.movieId)) {
+    if (!isValidObjectId(req.params.movieId)) {
       return res.status(400).json({ error: "Invalid movie ID." });
     }
 
@@ -237,7 +236,7 @@ router.post("/movie/:movieId", authenticate, async (req, res, next) => {
 // Owner can edit their review. Owner edits return to pending moderation.
 router.patch("/:id", authenticate, async (req, res, next) => {
   try {
-    if (!isValidUuid(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(400).json({ error: "Invalid review ID." });
     }
 
@@ -328,7 +327,7 @@ router.patch("/:id", authenticate, async (req, res, next) => {
 // Owner, admin or moderator can delete.
 router.delete("/:id", authenticate, async (req, res, next) => {
   try {
-    if (!isValidUuid(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(400).json({ error: "Invalid review ID." });
     }
 
@@ -420,7 +419,7 @@ router.patch(
   authorize("admin", "moderator"),
   async (req, res, next) => {
     try {
-      if (!isValidUuid(req.params.id)) {
+      if (!isValidObjectId(req.params.id)) {
         return res.status(400).json({ error: "Invalid review ID." });
       }
 

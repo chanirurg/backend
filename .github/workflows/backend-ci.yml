@@ -15,27 +15,12 @@ jobs:
     name: Backend Quality Checks and API Tests
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: cinebook_test_db
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d cinebook_test_db"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     defaults:
       run:
         working-directory: backend
 
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cinebook_test_db?schema=public
+      DATABASE_URL: mongodb://localhost:27017/cinebook_test_db?replicaSet=rs0
       JWT_SECRET: ci-only-test-secret
       NODE_ENV: test
 
@@ -50,20 +35,52 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
+      - name: Start MongoDB replica set
+        run: |
+          docker run -d \
+            --name cinebook-mongo \
+            -p 27017:27017 \
+            mongo:8 \
+            mongod --replSet rs0 --bind_ip_all
+
+      - name: Initialize MongoDB replica set
+        run: |
+          for i in {1..30}; do
+            if docker exec cinebook-mongo mongosh \
+              --quiet --eval "db.adminCommand('ping').ok" | grep -q 1; then
+              break
+            fi
+            sleep 2
+          done
+
+          docker exec cinebook-mongo mongosh --quiet --eval \
+            'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+
+          for i in {1..30}; do
+            if docker exec cinebook-mongo mongosh \
+              --quiet --eval "db.hello().isWritablePrimary" | grep -q true; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "MongoDB replica set did not become primary."
+          exit 1
+
       - name: Install dependencies
         run: npm ci
 
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      - name: Synchronize MongoDB schema
+        run: npx prisma db push
+
       - name: Run ESLint
         run: npm run lint
 
       - name: Generate code metrics
         run: npm run metrics
-
-      - name: Apply database migrations
-        run: npx prisma migrate deploy
 
       - name: Run API tests
         run: npm test

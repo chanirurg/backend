@@ -6,11 +6,10 @@ const ensureDatabaseUser = require("../services/ensure-db-user");
 
 const router = express.Router();
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const OBJECT_ID_REGEX = /^[0-9a-f]{24}$/i;
 
-function isValidUuid(value) {
-  return typeof value === "string" && UUID_REGEX.test(value);
+function isValidObjectId(value) {
+  return typeof value === "string" && OBJECT_ID_REGEX.test(value);
 }
 
 function getPagination(query) {
@@ -93,7 +92,7 @@ router.get("/", authenticate, async (req, res, next) => {
 // Add a published movie to the authenticated user's watchlist.
 router.post("/:movieId", authenticate, async (req, res, next) => {
   try {
-    if (!isValidUuid(req.params.movieId)) {
+    if (!isValidObjectId(req.params.movieId)) {
       return res.status(400).json({ error: "Invalid movie ID." });
     }
 
@@ -148,7 +147,7 @@ router.post("/:movieId", authenticate, async (req, res, next) => {
 // Remove a movie from the authenticated user's watchlist.
 router.delete("/:movieId", authenticate, async (req, res, next) => {
   try {
-    if (!isValidUuid(req.params.movieId)) {
+    if (!isValidObjectId(req.params.movieId)) {
       return res.status(400).json({ error: "Invalid movie ID." });
     }
 

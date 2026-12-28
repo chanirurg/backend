@@ -92,14 +92,21 @@ function assertSuccess(result, description) {
 test("Cinebook Movies API", async () => {
   try {
     // Verify that Prisma is connected to the isolated test database.
-    const databaseResult = await prisma.$queryRaw`
-      SELECT current_database() AS name
-    `;
+    const activeDatabase = new URL(process.env.DATABASE_URL)
+      .pathname.replace(/^\/+/, "");
 
     assert.equal(
-      databaseResult[0].name,
+      activeDatabase,
       "cinebook_test_db",
-      "Safety check failed: wrong database."
+      "Safety check failed: tests must use cinebook_test_db."
+    );
+
+    const databaseResult = await prisma.$runCommandRaw({ ping: 1 });
+
+    assert.equal(
+      databaseResult.ok,
+      1,
+      "MongoDB connection check failed."
     );
 
     // Start the Express application on a temporary port.

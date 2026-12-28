@@ -1,9 +1,10 @@
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
@@ -21,7 +22,7 @@ enum ReviewStatus {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
   name         String
   email        String   @unique
   passwordHash String
@@ -36,7 +37,6 @@ model User {
   moderatedReviews Review[]             @relation("ReviewModerator")
   passwordResets   PasswordResetToken[]
 
-  // User reports
   reportsMade     Report[] @relation("ReportReporter")
   reportsReceived Report[] @relation("ReportReportedUser")
   reportsReviewed Report[] @relation("ReportReviewer")
@@ -46,12 +46,12 @@ model User {
 }
 
 model Movie {
-  id              String      @id @default(uuid()) @db.Uuid
+  id              String      @id @default(auto()) @map("_id") @db.ObjectId
   title           String
   slug            String      @unique
-  synopsis        String?     @db.Text
+  synopsis        String?
   durationMinutes Int?
-  releaseDate     DateTime?   @db.Date
+  releaseDate     DateTime?
   language        String?
   ageRating       String?
   posterUrl       String?
@@ -59,7 +59,7 @@ model Movie {
   genres          String[]    @default([])
   castMembers     String[]    @default([])
   status          MovieStatus @default(DRAFT)
-  createdById     String?     @db.Uuid
+  createdById     String?     @db.ObjectId
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
@@ -73,14 +73,14 @@ model Movie {
 }
 
 model Review {
-  id             String       @id @default(uuid()) @db.Uuid
+  id             String       @id @default(auto()) @map("_id") @db.ObjectId
   rating         Int
-  comment        String?      @db.Text
+  comment        String?
   status         ReviewStatus @default(PENDING)
-  userId         String       @db.Uuid
-  movieId        String       @db.Uuid
-  moderatedById  String?      @db.Uuid
-  moderationNote String?      @db.Text
+  userId         String       @db.ObjectId
+  movieId        String       @db.ObjectId
+  moderatedById  String?      @db.ObjectId
+  moderationNote String?
   moderatedAt    DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -96,9 +96,9 @@ model Review {
 }
 
 model Watchlist {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
-  movieId   String   @db.Uuid
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  movieId   String   @db.ObjectId
   createdAt DateTime @default(now())
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -109,9 +109,9 @@ model Watchlist {
 }
 
 model PasswordResetToken {
-  id        String    @id @default(uuid()) @db.Uuid
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
   tokenHash String    @unique
-  userId    String    @db.Uuid
+  userId    String    @db.ObjectId
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
@@ -122,15 +122,15 @@ model PasswordResetToken {
 }
 
 model Report {
-  id             String  @id @default(uuid()) @db.Uuid
-  reporterId     String  @db.Uuid
-  reportedUserId String  @db.Uuid
-  reviewedById   String? @db.Uuid
+  id             String  @id @default(auto()) @map("_id") @db.ObjectId
+  reporterId     String  @db.ObjectId
+  reportedUserId String  @db.ObjectId
+  reviewedById   String? @db.ObjectId
 
   reason        String
-  details       String? @db.Text
+  details       String?
   status        String  @default("open")
-  moderatorNote String? @db.Text
+  moderatorNote String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
