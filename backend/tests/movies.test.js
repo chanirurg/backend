@@ -21,12 +21,12 @@ const configuredDatabase = databaseUrl.pathname
   .replace(/^\/+/, "")
   .split("/")[0];
 
-if (!["cinebook_db", "cinebook_test_db"].includes(configuredDatabase)) {
-  throw new Error("Unexpected database. Refusing to run tests.");
+if (configuredDatabase !== "cinebook_test_db") {
+  throw new Error(
+    "Tests must use cinebook_test_db. Refusing to run."
+  );
 }
 
-databaseUrl.pathname = "/cinebook_test_db";
-process.env.DATABASE_URL = databaseUrl.toString();
 process.env.NODE_ENV = "test";
 
 const prisma = require("../src/lib/prisma");
@@ -91,7 +91,7 @@ function assertSuccess(result, description) {
 
 test("Cinebook Movies API", async () => {
   try {
-    // Verify that Prisma is connected to the isolated test database.
+    // 1. Verify that Prisma is connected to the isolated test database.
     const activeDatabase = new URL(process.env.DATABASE_URL)
       .pathname.replace(/^\/+/, "");
 
@@ -109,7 +109,7 @@ test("Cinebook Movies API", async () => {
       "MongoDB connection check failed."
     );
 
-    // Start the Express application on a temporary port.
+    // 2. Start the Express application on a temporary port.
     server = app.listen(0, "127.0.0.1");
 
     await new Promise((resolve, reject) => {
@@ -119,7 +119,7 @@ test("Cinebook Movies API", async () => {
 
     baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-    // Create temporary test users.
+    // 3. Create temporary test users.
     const admin = await prisma.user.create({
       data: {
         name: "Movies Test Admin",
@@ -276,9 +276,7 @@ test("Cinebook Movies API", async () => {
     console.log("PASS: Movie search and pagination");
 
     // 7. Genre filter.
-    const genreFilter = await api(
-      "/api/movies?genre=Action"
-    );
+    const genreFilter = await api("/api/movies?genre=Action");
 
     assertSuccess(genreFilter, "Genre filter");
 
@@ -289,9 +287,7 @@ test("Cinebook Movies API", async () => {
     console.log("PASS: Genre filtering");
 
     // 8. Language filter.
-    const languageFilter = await api(
-      "/api/movies?language=English"
-    );
+    const languageFilter = await api("/api/movies?language=English");
 
     assertSuccess(languageFilter, "Language filter");
 
@@ -302,9 +298,7 @@ test("Cinebook Movies API", async () => {
     console.log("PASS: Language filtering");
 
     // 9. Release year filter.
-    const yearFilter = await api(
-      "/api/movies?year=2025"
-    );
+    const yearFilter = await api("/api/movies?year=2025");
 
     assertSuccess(yearFilter, "Year filter");
 
@@ -338,12 +332,14 @@ test("Cinebook Movies API", async () => {
 
     console.log("PASS: Public movie details");
 
-    // 12. Invalid movie ID.
-    const invalidId = await api("/api/movies/not-a-valid-uuid");
+    // 12. Invalid MongoDB ObjectId.
+    const invalidId = await api(
+      "/api/movies/not-a-valid-object-id"
+    );
 
     assert.equal(invalidId.status, 400);
 
-    console.log("PASS: Invalid movie ID rejected");
+    console.log("PASS: Invalid MongoDB ObjectId rejected");
 
     // 13. Create an approved review directly for rating calculations.
     await prisma.review.create({

@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test",
+    "test": "node --env-file=.env.test --test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "metrics": "node scripts/code-metrics.js"

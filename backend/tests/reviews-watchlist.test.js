@@ -20,12 +20,12 @@ const configuredDatabase = databaseUrl.pathname
   .replace(/^\/+/, "")
   .split("/")[0];
 
-if (!["cinebook_db", "cinebook_test_db"].includes(configuredDatabase)) {
-  throw new Error("Unexpected database. Refusing to run tests.");
+if (configuredDatabase !== "cinebook_test_db") {
+  throw new Error(
+    "Tests must use cinebook_test_db. Refusing to run."
+  );
 }
 
-databaseUrl.pathname = "/cinebook_test_db";
-process.env.DATABASE_URL = databaseUrl.toString();
 process.env.NODE_ENV = "test";
 
 const prisma = require("../src/lib/prisma");
@@ -206,7 +206,9 @@ test("Cinebook Reviews and Watchlist APIs", async () => {
     // ========================================
 
     // 5. Public review listing requires a valid movie ID.
-    const invalidMovieId = await api("/api/reviews/movie/not-a-uuid");
+    const invalidMovieId = await api(
+      "/api/reviews/movie/not-a-valid-object-id"
+    );
 
     assert.equal(invalidMovieId.status, 400);
 
@@ -301,7 +303,10 @@ test("Cinebook Reviews and Watchlist APIs", async () => {
 
     assert.ok(reviewId);
     assert.equal(submission.body.data.rating, 9);
-    assert.equal(submission.body.data.comment, "Excellent automated test review.");
+    assert.equal(
+      submission.body.data.comment,
+      "Excellent automated test review."
+    );
     assert.equal(submission.body.data.status, "PENDING");
     assert.equal(submission.body.data.userId, customerId);
 
@@ -341,7 +346,7 @@ test("Cinebook Reviews and Watchlist APIs", async () => {
 
     assert.equal(unauthenticatedMine.status, 401);
 
-    const mine = await api("/api/reviews/mine? page=1&limit=5".replace("? ", "?"), {
+    const mine = await api("/api/reviews/mine?page=1&limit=5", {
       token: customerToken,
     });
 
@@ -533,11 +538,14 @@ test("Cinebook Reviews and Watchlist APIs", async () => {
 
     assert.equal(unknownUpdate.status, 400);
 
-    const invalidUpdateId = await api("/api/reviews/not-a-uuid", {
-      method: "PATCH",
-      token: customerToken,
-      body: { rating: 5 },
-    });
+    const invalidUpdateId = await api(
+      "/api/reviews/not-a-valid-object-id",
+      {
+        method: "PATCH",
+        token: customerToken,
+        body: { rating: 5 },
+      }
+    );
 
     assert.equal(invalidUpdateId.status, 400);
 
@@ -586,7 +594,7 @@ test("Cinebook Reviews and Watchlist APIs", async () => {
 
     // 22. Invalid movie ID validation.
     const invalidWatchlistId = await api(
-      "/api/watchlist/not-a-uuid",
+      "/api/watchlist/not-a-valid-object-id",
       {
         method: "POST",
         token: customerToken,
